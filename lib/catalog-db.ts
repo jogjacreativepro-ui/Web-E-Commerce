@@ -1,0 +1,91 @@
+import { unstable_cache } from "next/cache";
+import { prisma } from "@/lib/prisma";
+import { type CatalogCategory, type CatalogEntry, type ProductType } from "@/lib/catalog";
+
+const readPublishedCatalog = unstable_cache(
+  async () => {
+    const [products, categoryRows] = await Promise.all([
+      prisma.product.findMany({
+        where: {
+          publishStatus: "published",
+          category: { status: "published" },
+          images: { some: {} },
+          OR: [
+            { verificationNote: null },
+            { verificationNote: { not: { contains: "dummy" } } },
+          ],
+        },
+        orderBy: [{ updatedAt: "desc" }, { name: "asc" }],
+        include: {
+          category: true,
+          umkm: true,
+          variants: { where: { isActive: true }, orderBy: { priceIdr: "asc" } },
+          images: { orderBy: [{ isPrimary: "desc" }, { sortOrder: "asc" }] },
+        },
+      }),
+      prisma.category.findMany({
+        orderBy: { sortOrder: "asc" },
+        // Match the admin catalog count: include every non-archived entry,
+        // even when it is still awaiting publication or has no product image.
+        include: { _count: { select: { products: { where: { publishStatus: { not: "archived" } } } } } },
+      }),
+    ]);
+
+    const entries: CatalogEntry[] = products.map((product) => ({
+      id: product.id,
+      slug: product.slug,
+      name: product.name,
+      category: product.category.name,
+      categorySlug: product.category.slug,
+      productType: product.productType as ProductType,
+      description: product.description || "—",
+      producer: product.umkm?.name,
+      variants: product.variants.map((variant) => ({
+        id: variant.id,
+        label: variant.label,
+        priceIdr: variant.priceIdr,
+        stockQty: variant.stockQty,
+        active: variant.isActive,
+      })),
+      sourcePdfPage: product.sourcePdfPage || 0,
+      sourceCatalogEntry: product.sourceCatalogEntry || 0,
+      status: product.publishStatus as CatalogEntry["status"],
+      verificationNote: product.verificationNote || undefined,
+      imageAlt: product.images[0]?.altText || product.name,
+      imageSrc: product.images[0]?.imageUrl,
+      images: product.images.map((image) => ({ id: image.id, imageUrl: image.imageUrl, altText: image.altText || product.name, isHero: image.isHero, sortOrder: image.sortOrder })),
+      serviceBookingMode: product.serviceBookingMode || undefined,
+      serviceRequirements: product.serviceRequirements || undefined,
+      serviceAvailability: product.serviceAvailability || undefined,
+      serviceDuration: product.serviceDuration || undefined,
+    }));
+
+    const publicCategories: CatalogCategory[] = categoryRows.map((category) => ({
+      slug: category.slug,
+      name: category.name,
+      count: category.status === "published" ? category._count.products : 0,
+      description: category.description || "Produk pilihan dari pelaku usaha lokal.",
+      comingSoon: category.status === "coming_soon",
+    }));
+
+    return { entries, categories: publicCategories };
+  },
+  ["public-catalog"],
+  { revalidate: 30, tags: ["public-catalog"] },
+);
+
+export async function getPublicCatalog() {
+  if (!process.env.DATABASE_URL) return { entries: [], categories: [] as CatalogCategory[] };
+
+  try {
+    const result = await readPublishedCatalog();
+    return result;
+  } catch {
+    return { entries: [], categories: [] as CatalogCategory[] };
+  }
+}
+
+export async function getPublicProduct(slug: string) {
+  const catalog = await getPublicCatalog();
+  return catalog.entries.find((entry) => entry.slug === slug);
+}

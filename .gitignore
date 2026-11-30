@@ -1,0 +1,7 @@
+outputs/
+node_modules/
+.next/
+.env
+tsconfig.tsbuildinfo
+
+certificates/generated/prisma/
