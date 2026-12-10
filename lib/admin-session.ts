@@ -56,7 +56,6 @@ export function setAdminSession(response: NextResponse) {
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",
     path: "/",
-    maxAge: SESSION_MAX_AGE,
   });
 }
 

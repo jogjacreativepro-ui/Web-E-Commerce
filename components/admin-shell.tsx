@@ -30,6 +30,15 @@ export function AdminShell({ children, name, email }: { children: ReactNode; nam
   }, []);
 
   useEffect(() => {
+    const endSessionOnExit = () => {
+      navigator.sendBeacon("/api/auth/admin-logout");
+    };
+
+    window.addEventListener("pagehide", endSessionOnExit);
+    return () => window.removeEventListener("pagehide", endSessionOnExit);
+  }, []);
+
+  useEffect(() => {
     if (!open) return;
     const closeOnEscape = (event: KeyboardEvent) => {
       if (event.key === "Escape") setOpen(false);
