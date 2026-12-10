@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { CheckCircle2, Eye, EyeOff, KeyRound, LockKeyhole, LogOut, Mail, MapPin, Phone, Save, UserRound } from "lucide-react";
 import { type User } from "@supabase/supabase-js";
 import { useEffect, useState } from "react";
-import { createClient } from "@/lib/supabase/client";
+import { createClient, createOptionalClient } from "@/lib/supabase/client";
 import { breakAuthSession } from "@/lib/auth-logout";
 import { getAuthErrorMessage } from "@/lib/auth-errors";
 import { AccountCommercePanel } from "@/components/account-commerce-panel";
@@ -40,7 +40,8 @@ export function AccountPanel({ initialMode = "login" }: { initialMode?: "login" 
   };
 
   useEffect(() => {
-    const supabase = createClient();
+    const supabase = createOptionalClient();
+    if (!supabase) return;
     const syncUser = async () => {
       const { data } = await supabase.auth.getUser();
       fillUserData(data.user);

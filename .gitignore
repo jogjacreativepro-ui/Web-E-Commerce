@@ -2,6 +2,10 @@ outputs/
 node_modules/
 .next/
 .env
+.env.*
+!.env*.example
+!.env.deploy.example
 tsconfig.tsbuildinfo
 
 certificates/generated/prisma/
+certificates/localhost*.pem

@@ -1,11 +1,12 @@
-import { createClient } from "@/lib/supabase/client";
+import { createOptionalClient } from "@/lib/supabase/client";
 
 /**
  * Ends the Supabase session everywhere and removes only authentication
  * storage keys. Customer cart/local preferences are intentionally preserved.
  */
 export async function breakAuthSession(redirectTo: string) {
-  const { error } = await createClient().auth.signOut({ scope: "local" });
+  const supabase = createOptionalClient();
+  const error = supabase ? (await supabase.auth.signOut({ scope: "local" })).error : null;
 
   if (typeof window !== "undefined") {
     for (const storage of [window.localStorage, window.sessionStorage]) {

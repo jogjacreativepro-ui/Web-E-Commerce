@@ -5,7 +5,7 @@ import { ArrowRight, Minus, Plus, ShoppingCart, Trash2, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { CartItem, hydrateCartFromDatabase, persistCartToDatabase, readCart, writeCart } from "@/lib/cart";
 import { catalogImagePlaceholder, formatRupiah } from "@/lib/catalog-utils";
-import { createClient } from "@/lib/supabase/client";
+import { createOptionalClient } from "@/lib/supabase/client";
 
 export function CartDrawer() {
   const [open, setOpen] = useState(false);
@@ -17,8 +17,13 @@ export function CartDrawer() {
     sync();
     hydrate();
     window.addEventListener("kepuharjo-cart-updated", sync);
-    let unsubscribe = () => {};
-    try { const supabase = createClient(); const listener = supabase.auth.onAuthStateChange(() => hydrate()); unsubscribe = () => listener.data.subscription.unsubscribe(); } catch { /* Guest carts stay in this browser. */ }
+    const supabase = createOptionalClient();
+    const unsubscribe = supabase
+      ? (() => {
+          const listener = supabase.auth.onAuthStateChange(() => hydrate());
+          return () => listener.data.subscription.unsubscribe();
+        })()
+      : () => {};
     return () => { active = false; window.removeEventListener("kepuharjo-cart-updated", sync); unsubscribe(); };
   }, []);
   const total = useMemo(() => items.reduce((sum, item) => sum + item.unitPrice * item.quantity, 0), [items]);

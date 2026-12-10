@@ -8,7 +8,7 @@ import { CartDrawer } from "@/components/cart-drawer";
 import { LogoutDialog } from "@/components/logout-dialog";
 import { breakAuthSession } from "@/lib/auth-logout";
 import type { CatalogEntry } from "@/lib/catalog";
-import { createClient } from "@/lib/supabase/client";
+import { createOptionalClient } from "@/lib/supabase/client";
 
 const primaryLinks = [
   { label: "Beranda", href: "/" },
@@ -147,7 +147,8 @@ export function SiteHeader({ catalogEntries }: { catalogEntries: CatalogEntry[] 
   const searchPanelProps = { results: searchResults, activeIndex: activeSearchIndex, onSelect: selectSearchResult, onHover: setActiveSearchIndex };
 
   useEffect(() => {
-    const supabase = createClient();
+    const supabase = createOptionalClient();
+    if (!supabase) return;
     const syncUser = async () => {
       const { data } = await supabase.auth.getUser();
       setUserName(String(data.user?.user_metadata?.name || data.user?.email?.split("@")[0] || ""));
